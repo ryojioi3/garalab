@@ -6,404 +6,130 @@
     <title>ガレージ コントローラー</title>
     <link rel="manifest" href="manifest.json">
     <style>
-        :root {
-            --panel-bg: #d8d8d8;
-            --metal-light: #fafdff; /* 金属のハイライト */
-            --metal-dark: #a3a8ad;  /* 金属のシャドウ */
-            --glow-blue: #00bcd4;   /* 青色バックライト / オンライン */
-            --glow-red: #ff1744;    /* シャッター動作中（赤） */
-            --glow-green: #00e676;  /* ライトONインジケーター（緑） */
-            --glow-yellow: #ffb300; /* 接続中（黄） */
-            --etched-black: #1a1a1a; /* 彫り込みのマットブラック */
-        }
-        
-        /* 画面全体の完全中央寄せ */
-        html, body {
-            height: 100%;
-            margin: 0;
-            padding: 0;
-            background-color: #121314;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        body {
-            font-family: 'Helvetica Neue', Arial, sans-serif;
-            box-sizing: border-box;
-            padding: 20px;
-            width: 100%;
-        }
-
-        /* メタルプレートベース */
-        .panel {
-            width: 100%;
-            max-width: 310px;
-            background-color: var(--panel-bg);
-            background-image: 
-                linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.25) 50%, rgba(255,255,255,0) 100%),
-                linear-gradient(var(--metal-light), var(--metal-dark));
-            background-size: 2px 100%, 100% 100%;
-            
-            padding: 35px 25px;
-            border-radius: 36px;
-            box-shadow: 
-                inset 0 2px 4px rgba(255,255,255,0.9), 
-                0 20px 45px rgba(0,0,0,0.8),
-                0 0 0 5px #252627;
-            border: 1px solid #888;
-            text-align: center;
-        }
-
-        /* メインステータス（ONLINE）ランプ */
-        .system-status {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            margin-bottom: 20px;
-            padding: 6px 14px;
-            background: rgba(0,0,0,0.06);
-            border-radius: 20px;
-            box-shadow: inset 0 1px 3px rgba(0,0,0,0.15), 0 1px 0 rgba(255,255,255,0.5);
-        }
-        .status-led {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background-color: #444;
-            border: 1px solid #666;
-            transition: all 0.4s ease;
-        }
-        .status-led.online {
-            background-color: #00e5ff;
-            border-color: #b2f5ff;
-            box-shadow: 0 0 8px 1px var(--glow-blue);
-        }
-        .status-led.offline {
-            background-color: #ff1744;
-            border-color: #ffb3b3;
-            box-shadow: 0 0 8px 1px var(--glow-red);
-        }
-        /* ★ 接続中（点滅）用スタイル */
-        .status-led.connecting {
-            background-color: #ffc107;
-            border-color: #ffe082;
-            box-shadow: 0 0 8px 1px var(--glow-yellow);
-            animation: status-blink 0.8s infinite alternate;
-        }
-        .status-label-main {
-            font-size: 10px;
-            font-weight: bold;
-            color: #444;
-            letter-spacing: 1px;
-            text-shadow: 0 1px 0 rgba(255,255,255,0.5);
-        }
-
-        /* 画面切り替え用メタルセレクター */
-        .view-selector {
-            display: flex;
-            justify-content: space-between;
-            background: rgba(0,0,0,0.1);
-            padding: 4px;
-            border-radius: 12px;
-            box-shadow: inset 0 1px 4px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.4);
-            margin-bottom: 25px;
-        }
-        .view-btn {
-            flex: 1;
-            border: none;
-            background: transparent;
-            padding: 8px 0;
-            font-size: 10px;
-            font-weight: bold;
-            color: #555;
-            letter-spacing: 1px;
-            cursor: pointer;
-            border-radius: 8px;
-            transition: all 0.2s ease;
-            text-shadow: 0 1px 0 rgba(255,255,255,0.5);
-        }
-        .view-btn.active {
-            background-image: linear-gradient(#fcfcfc, #b0b5ba);
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.7);
-            color: var(--etched-black);
-        }
-
-        /* 各セクション枠 */
-        .section {
-            margin-bottom: 25px;
-            background: rgba(0, 0, 0, 0.04);
-            padding: 20px 10px;
-            border-radius: 24px;
-            box-shadow: inset 0 1px 3px rgba(0,0,0,0.1), 0 1px 0 rgba(255,255,255,0.5);
-        }
-        .section:last-of-type {
-            margin-bottom: 0;
-        }
-
-        .section-title {
-            font-size: 10px;
-            font-weight: bold;
-            color: #444;
-            letter-spacing: 2px;
-            margin-bottom: 18px;
-            text-shadow: 0 1px 0 rgba(255,255,255,0.5);
-        }
-
-        .button-flow-v {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 18px;
-        }
-
-        /* EXTRAリレー用のグリッド配置（2列並び） */
-        .relay-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 20px 10px;
-            justify-items: center;
-            padding: 10px 5px;
-        }
-        .relay-node {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-
-        /* 削り出し丸型メタルボタン */
-        .btn-circle {
-            width: 85px;
-            height: 85px;
-            border-radius: 50%;
-            border: 1px solid #8a8a8a;
-            cursor: pointer;
-            outline: none;
-            
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            
-            -webkit-user-select: none;
-            user-select: none;
-
-            background-image: 
-                linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0) 100%),
-                linear-gradient(#fcfcfc, #b0b5ba);
-            background-size: 4px 100%, 100% 100%;
-
-            box-shadow: 
-                inset 0 1px 0 rgba(255,255,255,0.7),
-                0 6px 12px rgba(0,0,0,0.35),
-                0 1px 2px rgba(0,0,0,0.2);
-                
-            transition: all 0.1s ease;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        /* 黒く深くえぐられた彫り込みマーク（インセットエッチング） */
-        .icon {
-            width: 32px;
-            height: 32px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            fill: var(--etched-black);
-            color: var(--etched-black);
-            font-size: 26px;
-            font-weight: bold;
-            line-height: 1;
-            
-            text-shadow: 0 1px 1px rgba(255,255,255,0.8);
-            filter: drop-shadow(0px -1px 1px rgba(0,0,0,0.6));
-            transition: all 0.1s ease;
-        }
-        
-        .icon-up { transform: translateY(-2px); }
-        .icon-down { transform: translateY(2px); }
-
-        /* 物理的に押し込んだ時のメカニカルな凹み */
-        .btn-circle:active {
-            background-image: 
-                linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0) 100%),
-                linear-gradient(#a3a8ad, #d8d8d8);
-            box-shadow: 
-                inset 0 4px 10px rgba(0,0,0,0.4),
-                0 2px 3px rgba(0,0,0,0.2);
-            transform: translateY(2px);
-        }
-
-        /* 青色バックライト発光（Glow） */
-        .btn-circle.active {
-            border-color: var(--glow-blue);
-            box-shadow: 
-                inset 0 1px 0 rgba(255,255,255,0.3),
-                0 0 20px 4px var(--glow-blue),
-                0 3px 6px rgba(0,0,0,0.2);
-        }
-        .btn-circle.active .icon {
-            fill: #111;
-            color: #111;
-            filter: drop-shadow(0 0 8px var(--glow-blue)) drop-shadow(0 0 2px var(--glow-blue));
-            text-shadow: 0 0 6px var(--glow-blue), 0 0 15px var(--glow-blue);
-        }
-
-        /* 埋め込み型 小型LEDインジケーター共通スタイル */
-        .indicator-container {
-            margin-top: 15px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-        .led-label {
-            font-size: 10px;
-            font-weight: bold;
-            color: #555;
-            letter-spacing: 1px;
-            text-shadow: 0 1px 0 rgba(255,255,255,0.5);
-        }
-        .led-dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            border: 1px solid #777;
-            box-shadow: inset 0 1px 2px rgba(0,0,0,0.6), 0 1px 0 rgba(255,255,255,0.4);
-            transition: all 0.25s ease;
-        }
-
-        /* ① シャッター動作中：赤LED（点滅） */
-        .led-dot.shutter-led { background-color: #3a1014; }
-        .led-dot.shutter-led.active {
-            background-color: #ff3d00;
-            border-color: #ff8f00;
-            box-shadow: 0 0 10px 2px var(--glow-red), inset 0 1px 0 rgba(255,255,255,0.6);
-            animation: led-blink 1s infinite;
-        }
-
-        /* ② ライトON：緑LED（常時点灯） */
-        .led-dot.light-led { background-color: #0f2c1a; }
-        .led-dot.light-led.active {
-            background-color: #00e676;
-            border-color: #b2ff59;
-            box-shadow: 0 0 10px 2px var(--glow-green), inset 0 1px 0 rgba(255,255,255,0.6);
-        }
-
-        /* ③ EXTRAリレー用：青LED（常時点灯） */
-        .led-dot.extra-led { background-color: #0a2228; }
-        .led-dot.extra-led.active {
-            background-color: #00e5ff;
-            border-color: #b2f5ff;
-            box-shadow: 0 0 10px 2px var(--glow-blue), inset 0 1px 0 rgba(255,255,255,0.6);
-        }
-
-        @keyframes led-blink {
-            0% { opacity: 1; }
-            50% { opacity: 0.4; }
-            100% { opacity: 1; }
-        }
-
-        /* ★ STATUS接続中用のアニメーション */
-        @keyframes status-blink {
-            0% { opacity: 0.2; transform: scale(0.9); }
-            100% { opacity: 1; transform: scale(1.1); }
-        }
-
-        /* 表示切り替え用ユーティリティ */
-        .hidden {
-            display: none !important;
-        }
+:root {
+    --panel-bg: #d8d8d8;
+    --metal-light: #fafdff;
+    --metal-dark: #a3a8ad;
+    --glow-blue: #00bcd4;
+    --glow-red: #ff1744;
+    --glow-green: #00e676;
+    --glow-yellow: #ffb300;
+    --etched-black: #1a1a1a;
+}
+html, body { height:100%; margin:0; padding:0; background-color:#121314; display:flex; justify-content:center; align-items:center; }
+body { font-family:'Helvetica Neue', Arial, sans-serif; box-sizing:border-box; padding:20px; width:100%; }
+.panel { width:100%; max-width:310px; background-color:var(--panel-bg); background-image:linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.25) 50%, rgba(255,255,255,0) 100%), linear-gradient(var(--metal-light), var(--metal-dark)); background-size:2px 100%, 100% 100%; padding:35px 25px; border-radius:36px; box-shadow:inset 0 2px 4px rgba(255,255,255,0.9), 0 20px 45px rgba(0,0,0,0.8), 0 0 0 5px #252627; border:1px solid #888; text-align:center; }
+.system-status { display:inline-flex; align-items:center; justify-content:center; gap:8px; margin-bottom:20px; padding:6px 14px; background:rgba(0,0,0,0.06); border-radius:20px; box-shadow:inset 0 1px 3px rgba(0,0,0,0.15), 0 1px 0 rgba(255,255,255,0.5); }
+.status-led { width:8px; height:8px; border-radius:50%; background-color:#444; border:1px solid #666; transition:all 0.4s ease; }
+.status-led.online { background-color:#00e5ff; border-color:#b2f5ff; box-shadow:0 0 8px 1px var(--glow-blue); }
+.status-led.offline { background-color:#ff1744; border-color:#ffb3b3; box-shadow:0 0 8px 1px var(--glow-red); }
+.status-led.connecting { background-color:#ffc107; border-color:#ffe082; box-shadow:0 0 8px 1px var(--glow-yellow); animation:status-blink 0.8s infinite alternate; }
+.status-label-main { font-size:10px; font-weight:bold; color:#444; letter-spacing:1px; text-shadow:0 1px 0 rgba(255,255,255,0.5); }
+.view-selector { display:flex; justify-content:space-between; background:rgba(0,0,0,0.1); padding:4px; border-radius:12px; box-shadow:inset 0 1px 4px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.4); margin-bottom:25px; }
+.view-btn { flex:1; border:none; background:transparent; padding:8px 0; font-size:10px; font-weight:bold; color:#555; letter-spacing:1px; cursor:pointer; border-radius:8px; transition:all 0.2s ease; text-shadow:0 1px 0 rgba(255,255,255,0.5); }
+.view-btn.active { background-image:linear-gradient(#fcfcfc,#b0b5ba); box-shadow:0 2px 5px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.7); color:var(--etched-black); }
+.section { margin-bottom:25px; background:rgba(0,0,0,0.04); padding:20px 10px; border-radius:24px; box-shadow:inset 0 1px 3px rgba(0,0,0,0.1), 0 1px 0 rgba(255,255,255,0.5); }
+.section:last-of-type { margin-bottom:0; }
+.section-title { font-size:10px; font-weight:bold; color:#444; letter-spacing:2px; margin-bottom:18px; text-shadow:0 1px 0 rgba(255,255,255,0.5); }
+/* 開度表示のみ追加 */
+.shutter-title { margin-bottom:4px; }
+.shutter-position { font-size:20px; font-weight:bold; line-height:1.2; color:#444; font-variant-numeric:tabular-nums; margin-bottom:14px; text-shadow:0 1px 0 rgba(255,255,255,0.5); }
+.button-flow-v { display:flex; flex-direction:column; align-items:center; gap:18px; }
+.relay-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:20px 10px; justify-items:center; padding:10px 5px; }
+.relay-node { display:flex; flex-direction:column; align-items:center; }
+.btn-circle { width:85px; height:85px; border-radius:50%; border:1px solid #8a8a8a; cursor:pointer; outline:none; display:flex; justify-content:center; align-items:center; -webkit-user-select:none; user-select:none; background-image:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,0.3) 50%,rgba(255,255,255,0) 100%),linear-gradient(#fcfcfc,#b0b5ba); background-size:4px 100%,100% 100%; box-shadow:inset 0 1px 0 rgba(255,255,255,0.7),0 6px 12px rgba(0,0,0,0.35),0 1px 2px rgba(0,0,0,0.2); transition:all 0.1s ease; -webkit-tap-highlight-color:transparent; }
+.icon { width:32px; height:32px; display:flex; justify-content:center; align-items:center; fill:var(--etched-black); color:var(--etched-black); font-size:26px; font-weight:bold; line-height:1; text-shadow:0 1px 1px rgba(255,255,255,0.8); filter:drop-shadow(0px -1px 1px rgba(0,0,0,0.6)); transition:all 0.1s ease; }
+.icon-up { transform:translateY(-2px); }
+.icon-down { transform:translateY(2px); }
+.btn-circle:active { background-image:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,0.1) 50%,rgba(255,255,255,0) 100%),linear-gradient(#a3a8ad,#d8d8d8); box-shadow:inset 0 4px 10px rgba(0,0,0,0.4),0 2px 3px rgba(0,0,0,0.2); transform:translateY(2px); }
+.btn-circle.active { border-color:var(--glow-blue); box-shadow:inset 0 1px 0 rgba(255,255,255,0.3),0 0 20px 4px var(--glow-blue),0 3px 6px rgba(0,0,0,0.2); }
+.btn-circle.active .icon { fill:#111; color:#111; filter:drop-shadow(0 0 8px var(--glow-blue)) drop-shadow(0 0 2px var(--glow-blue)); text-shadow:0 0 6px var(--glow-blue),0 0 15px var(--glow-blue); }
+.indicator-container { margin-top:15px; display:flex; align-items:center; justify-content:center; gap:8px; }
+.led-label { font-size:10px; font-weight:bold; color:#555; letter-spacing:1px; text-shadow:0 1px 0 rgba(255,255,255,0.5); }
+.led-dot { width:10px; height:10px; border-radius:50%; border:1px solid #777; box-shadow:inset 0 1px 2px rgba(0,0,0,0.6),0 1px 0 rgba(255,255,255,0.4); transition:all 0.25s ease; }
+.led-dot.shutter-led { background-color:#3a1014; }
+.led-dot.shutter-led.active { background-color:#ff3d00; border-color:#ff8f00; box-shadow:0 0 10px 2px var(--glow-red),inset 0 1px 0 rgba(255,255,255,0.6); animation:led-blink 1s infinite; }
+.led-dot.light-led { background-color:#0f2c1a; }
+.led-dot.light-led.active { background-color:#00e676; border-color:#b2ff59; box-shadow:0 0 10px 2px var(--glow-green),inset 0 1px 0 rgba(255,255,255,0.6); }
+.led-dot.extra-led { background-color:#0a2228; }
+.led-dot.extra-led.active { background-color:#00e5ff; border-color:#b2f5ff; box-shadow:0 0 10px 2px var(--glow-blue),inset 0 1px 0 rgba(255,255,255,0.6); }
+@keyframes led-blink { 0% { opacity:1; } 50% { opacity:0.4; } 100% { opacity:1; } }
+@keyframes status-blink { 0% { opacity:0.2; transform:scale(0.9); } 100% { opacity:1; transform:scale(1.1); } }
+.hidden { display:none !important; }
     </style>
 </head>
 <body>
-
 <div class="panel">
-    
     <div class="system-status">
-        <!-- 初期表示時は connecting クラスを付与 -->
         <div id="sys-led" class="status-led connecting"></div>
         <div id="sys-label" class="status-label-main">CONNECTING...</div>
     </div>
-
     <div class="view-selector">
         <button id="view-main" class="view-btn active" onclick="switchView('main')">MAIN</button>
         <button id="view-extra" class="view-btn" onclick="switchView('extra')">EXTRA RELAYS</button>
     </div>
-    
     <div id="container-main">
         <div class="section">
-            <div class="section-title">SHUTTER</div>
+            <div class="section-title shutter-title">SHUTTER</div>
+            <div id="shutter-position" class="shutter-position">--%</div>
             <div class="button-flow-v">
-                <button id="btn-up" class="btn-circle" 
+                <button id="btn-up" class="btn-circle"
                         onmousedown="lightOn('btn-up')" onmouseup="lightOff('btn-up')"
                         ontouchstart="lightOn('btn-up')" ontouchend="lightOff('btn-up')"
                         onclick="sendControl({shutter: 'up'})">
                     <span class="icon icon-up">▲</span>
                 </button>
-                <button id="btn-down" class="btn-circle" 
+                <button id="btn-down" class="btn-circle"
                         onmousedown="lightOn('btn-down')" onmouseup="lightOff('btn-down')"
                         ontouchstart="lightOn('btn-down')" ontouchend="lightOff('btn-down')"
                         onclick="sendControl({shutter: 'down'})">
                     <span class="icon icon-down">▼</span>
                 </button>
             </div>
-            
             <div class="indicator-container">
                 <div id="shutter-led" class="led-dot shutter-led"></div>
                 <div class="led-label">BUSY</div>
             </div>
         </div>
-
         <div class="section">
             <div class="section-title">LIGHT</div>
             <div class="button-flow-v">
-                <button id="btn-light-toggle" class="btn-circle" 
+                <button id="btn-light-toggle" class="btn-circle"
                         onmousedown="lightOn('btn-light-toggle')" onmouseup="lightOff('btn-light-toggle')"
                         ontouchstart="lightOn('btn-light-toggle')" ontouchend="lightOff('btn-light-toggle')"
                         onclick="toggleLightClick()">
-                    <svg class="icon" viewBox="0 0 24 24">
-                        <path d="M12 2C7.58 2 4 5.58 4 10c0 2.76 1.4 5.2 3.54 6.64L9 22h6l1.46-5.36C18.6 15.2 20 12.76 20 10c0-4.42-3.58-8-8-8zm1.5 18h-3v-1h3v1zm1.14-2.5h-5.28l-.54-2H15.1l-.46 2zm1.64-3.8l-.66.44-.26.96H8.28l-.26-.97-.66-.44C5.9 13.9 5 12.04 5 10c0-3.86 3.14-7 7-7s7 3.14 7 7c0 2.04-.9 3.9-2.36 5.14zM12 5c-2.76 0-5 2.24-5 5h1c0-2.21 1.79-4 4-4v-1z"/>
-                    </svg>
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M12 2C7.58 2 4 5.58 4 10c0 2.76 1.4 5.2 3.54 6.64L9 22h6l1.46-5.36C18.6 15.2 20 12.76 20 10c0-4.42-3.58-8-8-8zm1.5 18h-3v-1h3v1zm1.14-2.5h-5.28l-.54-2H15.1l-.46 2zm1.64-3.8l-.66.44-.26.96H8.28l-.26-.97-.66-.44C5.9 13.9 5 12.04 5 10c0-3.86 3.14-7 7-7s7 3.14 7 7c0 2.04-.9 3.9-2.36 5.14zM12 5c-2.76 0-5 2.24-5 5h1c0-2.21 1.79-4 4-4v-1z"/></svg>
                 </button>
             </div>
-
             <div class="indicator-container">
                 <div id="light-led" class="led-dot light-led"></div>
                 <div class="led-label">ACTIVE</div>
             </div>
         </div>
     </div>
-
     <div id="container-extra" class="hidden">
         <div class="section">
             <div class="section-title">EXTRA RELAYS</div>
-            <div id="extra-relays-grid" class="relay-grid">
-            </div>
+            <div id="extra-relays-grid" class="relay-grid"></div>
         </div>
     </div>
 </div>
-
 <script>
     const targetUrl = 'http://192.168.0.150/';
     let currentLightState = 'off';
-    let currentExtraStates = []; 
-    let isGridGenerated = false;  
-
-    // 初期起動時にも接続中アニメーションを適用
+    let currentExtraStates = [];
+    let isGridGenerated = false;
     setConnectingState();
     getStatus();
     setInterval(getStatus, 1000);
 
     function lightOn(id) { document.getElementById(id).classList.add('active'); }
     function lightOff(id) { document.getElementById(id).classList.remove('active'); }
-
     function switchView(view) {
         const btnMain = document.getElementById('view-main');
         const btnExtra = document.getElementById('view-extra');
         const conMain = document.getElementById('container-main');
         const conExtra = document.getElementById('container-extra');
-
         if (view === 'main') {
             btnMain.classList.add('active');
             btnExtra.classList.remove('active');
@@ -416,18 +142,15 @@
             conExtra.classList.remove('hidden');
         }
     }
-
     function generateExtraRelayUI(statesArray) {
         const grid = document.getElementById('extra-relays-grid');
-        grid.innerHTML = ''; 
-
+        grid.innerHTML = '';
         statesArray.forEach((state, index) => {
             const node = document.createElement('div');
             node.className = 'relay-node';
             const relayNum = index + 1;
-
             node.innerHTML = `
-                <button id="btn-extra-${index}" class="btn-circle" 
+                <button id="btn-extra-${index}" class="btn-circle"
                         onmousedown="lightOn('btn-extra-${index}')" onmouseup="lightOff('btn-extra-${index}')"
                         ontouchstart="lightOn('btn-extra-${index}')" ontouchend="lightOff('btn-extra-${index}')"
                         onclick="toggleExtraRelayClick(${index})">
@@ -436,84 +159,66 @@
                 <div class="indicator-container">
                     <div id="extra-led-${index}" class="led-dot extra-led"></div>
                     <div class="led-label">R${relayNum}</div>
-                </div>
-            `;
+                </div>`;
             grid.appendChild(node);
         });
         isGridGenerated = true;
     }
-
-    // 接続中の状態を適用する関数
     function setConnectingState() {
         const led = document.getElementById('sys-led');
         const label = document.getElementById('sys-label');
         led.className = 'status-led connecting';
         label.innerText = 'CONNECTING...';
     }
-
     async function getStatus() {
         try {
             const response = await fetch(targetUrl, { method: 'GET', mode: 'cors' });
             if (!response.ok) throw new Error();
             const data = await response.json();
-            
             updateUI(data);
             updateSystemStatus(true);
         } catch (error) {
             updateSystemStatus(false);
         }
     }
-
     async function sendControl(commandObj) {
-        // コマンド送信時も一時的に接続中状態（黄点滅）を表示
         setConnectingState();
         try {
             const response = await fetch(targetUrl, {
-                method: 'POST',
-                mode: 'cors',
+                method: 'POST', mode: 'cors',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(commandObj)
             });
             if (!response.ok) throw new Error();
             const data = await response.json();
-            
             updateUI(data);
             updateSystemStatus(true);
         } catch (error) {
             updateSystemStatus(false);
         }
     }
-
     function toggleLightClick() {
         const nextState = (currentLightState === 'on') ? 'off' : 'on';
         sendControl({ light: nextState });
     }
-
     function toggleExtraRelayClick(index) {
         const nextStatus = (currentExtraStates[index] === 1) ? 'off' : 'on';
-        
         lightOn(`btn-extra-${index}`);
         setTimeout(() => lightOff(`btn-extra-${index}`), 150);
-
-        sendControl({
-            extra_relay_index: index,
-            extra_relay_status: nextStatus
-        });
+        sendControl({ extra_relay_index: index, extra_relay_status: nextStatus });
     }
-
     function updateSystemStatus(isOnline) {
         const led = document.getElementById('sys-led');
         const label = document.getElementById('sys-label');
-        
         if (isOnline) {
             led.className = 'status-led online';
             label.innerText = 'STATUS: ONLINE';
         } else {
             led.className = 'status-led offline';
             label.innerText = 'STATUS: OFFLINE';
+            document.getElementById('shutter-position').textContent = '--%';
             document.getElementById('shutter-led').classList.remove('active');
             document.getElementById('light-led').classList.remove('active');
-            
             currentExtraStates.forEach((_, index) => {
                 const ledEx = document.getElementById(`extra-led-${index}`);
                 const btnEx = document.getElementById(`btn-extra-${index}`);
@@ -522,44 +227,42 @@
             });
         }
     }
-
     function updateUI(data) {
         const ledShutter = document.getElementById('shutter-led');
         const ledLight = document.getElementById('light-led');
-        
         currentLightState = data.light;
+
+        // シャッター開度（0〜100%）。未校正・取得不能時は --%。
+        const position = data.shutterPosition;
+        document.getElementById('shutter-position').textContent =
+            data.shutterPositionCalibrated !== false && Number.isFinite(position) && position >= 0 && position <= 100
+                ? `${Math.round(position)}%` : '--%';
 
         if (data.shutter === 'moving') {
             ledShutter.classList.add('active');
         } else {
             ledShutter.classList.remove('active');
         }
-
         if (data.light === 'on') {
             ledLight.classList.add('active');
         } else {
             ledLight.classList.remove('active');
         }
-
         if (data.extra_relays && Array.isArray(data.extra_relays)) {
             currentExtraStates = data.extra_relays;
-            
             if (!isGridGenerated || document.querySelectorAll('.relay-node').length !== currentExtraStates.length) {
                 generateExtraRelayUI(currentExtraStates);
             }
-
             currentExtraStates.forEach((state, index) => {
                 const ledEx = document.getElementById(`extra-led-${index}`);
-                
                 if (state === 1) {
-                    if (ledEx) ledEx.classList.add('active');
+                    ledEx.classList.add('active');
                 } else {
-                    if (ledEx) ledEx.classList.remove('active');
+                    ledEx.classList.remove('active');
                 }
             });
         }
     }
 </script>
-
 </body>
 </html>

@@ -423,8 +423,8 @@
             }
         }
 
-        function sendButtonCommand(buttonName) {
-            const payload = JSON.stringify({ cmd: "btn", button: buttonName });
+        function sendButtonCommand(buttonName, action) {
+            const payload = JSON.stringify({ cmd: "btn", button: buttonName, action });
 
             if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(payload);
@@ -497,6 +497,7 @@
             }
 
             if (newDir !== currentJoystickDir) {
+                if (currentJoystickDir) sendButtonCommand(currentJoystickDir, "up");
                 currentJoystickDir = newDir;
                 updateJoystickArrowUI(newDir);
 
@@ -513,6 +514,7 @@
 
         function resetJoystick() {
             joystickTouchId = null;
+            if (currentJoystickDir) sendButtonCommand(currentJoystickDir, "up");
             currentJoystickDir = null;
             stopJoystickSendLoop();
 

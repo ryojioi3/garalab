@@ -1,186 +1,826 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080f19">
-<title>GARALAB WebPad</title>
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="pad192.png">
-<style>
-:root{color-scheme:dark;background:#080f19;color:#effbff;font:600 16px system-ui,sans-serif}
-*{box-sizing:border-box}body{margin:0;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));user-select:none}
-main{max-width:760px;margin:auto;display:grid;grid-template-rows:34px auto minmax(180px,1fr) 56px;min-height:calc(100svh - 28px);gap:8px}
-header{display:flex;align-items:center;justify-content:space-between;color:#82f4df;font-size:13px;letter-spacing:.1em}
-h1{font-size:16px;margin:0}form{display:flex;gap:6px;min-width:0}input{width:100%;min-width:0;padding:8px;background:#141e2f;color:white;border:1px solid #58667d;border-radius:8px;font:14px system-ui}
-button{font:inherit;border-radius:13px;padding:6px 14px;cursor:pointer;border:1px solid #6d8aa8;background:#172640;color:#effbff}
-.play{min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(8px,4vw,34px)}
-.stick{--size:min(50vw,44svh,250px);position:relative;width:var(--size);height:var(--size);flex:0 0 auto;border-radius:50%;border:2px solid #67b7ba;background:radial-gradient(#1a3651,#0e1928);touch-action:none}
-.stick[data-mode=horizontal]{height:calc(var(--size)*.52);border-radius:100px}
-.stick[data-mode=analog]{--size:min(76vw,46svh,295px);border-color:#82f4df}
-.knob{position:absolute;pointer-events:none;left:50%;top:50%;width:38%;aspect-ratio:1;border-radius:50%;margin:-19% 0 0 -19%;background:linear-gradient(135deg,#9bf9e7,#327cc7);box-shadow:0 4px 15px #0008}
-.stick[data-mode=horizontal] .knob{top:50%;margin-top:0;translate:0 -50%}
-.arrow{position:absolute;pointer-events:none;color:#a3cad6;font-size:19px;text-align:center}
-#up,#down{left:42%;right:42%}#up{top:2%}#down{bottom:2%}#left,#right{top:calc(50% - 12px)}#left{left:3%}#right{right:3%}
-.stick[data-mode=analog] .arrow,.stick[data-mode=horizontal] #up,.stick[data-mode=horizontal] #down{display:none}
-.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.action{touch-action:none;min-width:45px;min-height:54px}
-.actions .action{border-radius:50%;width:clamp(45px,13vw,84px);aspect-ratio:1;background:#323365;border-color:#ac9dea}
-.action.held{background:#9bf9e7;color:#071522}#connect{min-width:64px}
-.common{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
-[hidden]{display:none!important}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>WebPad Controller</title>
+    
+    <!-- PWA Settings -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#080c14">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="WebPad">
+    <link rel="apple-touch-icon" href="pad192.png">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        * {
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ヘッダー・設定パネル内の要素は標準のタップ動作・テキスト入力を許可 */
+        header, #settings-panel, input, button {
+            touch-action: auto !important;
+            -webkit-user-select: auto;
+            user-select: auto;
+        }
+
+        body {
+            background-color: #080c14;
+            color: #f3f4f6;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            height: 100dvh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* iOS Safari等用 疑似フルスクリーンフォールバック */
+        .pseudo-fullscreen {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            z-index: 99999 !important;
+            background-color: #080c14 !important;
+        }
+
+        .led-indicator {
+            box-shadow: 0 0 8px currentColor;
+        }
+        .led-disconnected { color: #ef4444; background-color: #ef4444; }
+        .led-connecting {
+            color: #eab308;
+            background-color: #eab308;
+            animation: pulse-led 1s infinite alternate;
+        }
+        .led-connected {
+            color: #22c55e;
+            background-color: #22c55e;
+            box-shadow: 0 0 12px #22c55e;
+        }
+
+        @keyframes pulse-led {
+            0% { opacity: 0.3; transform: scale(0.9); }
+            100% { opacity: 1; transform: scale(1.1); }
+        }
+
+        .player-theme-p1 { color: #ef4444; border-color: #ef4444; box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
+        .player-theme-p2 { color: #3b82f6; border-color: #3b82f6; box-shadow: 0 0 12px rgba(59, 130, 246, 0.4); }
+        .player-theme-p3 { color: #eab308; border-color: #eab308; box-shadow: 0 0 12px rgba(234, 179, 8, 0.4); }
+        .player-theme-p4 { color: #22c55e; border-color: #22c55e; box-shadow: 0 0 12px rgba(34, 197, 94, 0.4); }
+
+        .joystick-base {
+            background: radial-gradient(circle, #1a2336 0%, #0d1322 100%);
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.8), 0 8px 25px rgba(0, 0, 0, 0.6);
+        }
+
+        .joystick-knob {
+            background: radial-gradient(circle, #38bdf8 0%, #0284c7 70%, #0369a1 100%);
+            border: 2px solid #7dd3fc;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.6), 0 0 15px rgba(56, 189, 248, 0.5);
+            transition: background 0.1s ease;
+        }
+
+        .joystick-knob.active {
+            background: radial-gradient(circle, #38bdf8 0%, #0284c7 50%, #0e7490 100%);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8), 0 0 25px rgba(56, 189, 248, 0.9);
+        }
+
+        .dir-arrow {
+            color: rgba(255, 255, 255, 0.2);
+            transition: all 0.1s ease;
+        }
+        .dir-arrow.active {
+            color: #38bdf8;
+            text-shadow: 0 0 12px #38bdf8, 0 0 20px #0284c7;
+            transform: scale(1.25);
+        }
+
+        .action-btn-a {
+            background: linear-gradient(145deg, #dc2626, #991b1b);
+            border: 2px solid #f87171;
+            box-shadow: 0 6px 0 #7f1d1d, 0 8px 15px rgba(239, 68, 68, 0.4);
+        }
+        .action-btn-a:active, .action-btn-a.active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #7f1d1d, 0 0 20px rgba(239, 68, 68, 0.8);
+            background: linear-gradient(145deg, #ef4444, #dc2626);
+        }
+
+        .action-btn-b {
+            background: linear-gradient(145deg, #2563eb, #1e40af);
+            border: 2px solid #60a5fa;
+            box-shadow: 0 6px 0 #1e3a8a, 0 8px 15px rgba(59, 130, 246, 0.4);
+        }
+        .action-btn-b:active, .action-btn-b.active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #1e3a8a, 0 0 20px rgba(59, 130, 246, 0.8);
+            background: linear-gradient(145deg, #3b82f6, #2563eb);
+        }
+
+        .action-btn-center {
+            background: linear-gradient(145deg, #334155, #1e293b);
+            border: 1px solid #64748b;
+            box-shadow: 0 4px 0 #0f172a, 0 4px 10px rgba(0, 0, 0, 0.5);
+        }
+        .action-btn-center:active, .action-btn-center.active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #0f172a, 0 0 12px rgba(148, 163, 184, 0.6);
+            background: linear-gradient(145deg, #475569, #334155);
+        }
+
+        .bg-grid {
+            background-size: 32px 32px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        }
+
+        /* Keep the original posture and thumb positions; profiles change only input affordances. */
+        [data-pad-mode="horizontal"] #arrow-up, [data-pad-mode="horizontal"] #arrow-down,
+        [data-pad-mode="analog"] .dir-arrow { display:none!important; }
+        [data-pad-mode="analog"] { outline:2px solid #67e8f9; }
+        #pad-actions[hidden], [data-button][hidden] { display:none!important; }
+        #pad-actions[hidden] { display:flex!important; visibility:hidden; pointer-events:none; }
+        #pad-actions[data-extra="true"] > .pad-action-content { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:center; justify-items:center; gap:5px; padding:6px; }
+        #pad-actions[data-extra="true"] [data-button]:not([hidden]) { position:static; width:auto; height:auto; min-width:48px; min-height:44px; padding:5px; font-size:12px; }
+        .pad-extra { padding:6px; min-width:48px; min-height:44px; }
+        #fullscreen-btn::after { content:"全画面"; margin-left:5px; white-space:nowrap; }
+        .pseudo-fullscreen #fullscreen-btn::after { content:"全画面解除"; }
+        @media (orientation:landscape) and (max-height:550px) {
+            #pad-play { flex-direction:row; padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right)); gap:8px; }
+            #joystick-container,#pad-actions { width:min(29vw,61dvh,240px);height:min(29vw,61dvh,240px); }
+            #pad-actions [data-button] { width:clamp(48px,12vw,96px);height:clamp(48px,12vw,96px); }
+        }
+    </style>
 </head>
-<body><main>
-<header><h1>GARALAB WEBPAD</h1><span id="status" role="status">未接続</span></header>
-<form id="connection"><input id="address" aria-label="ゲーム機WebSocket" placeholder="ws://ゲーム機のIP:8765" value="ws://192.168.0.3:8765" autocomplete="off" required><button id="connect">接続</button></form>
-<div class="play">
- <div id="stick" class="stick" data-mode="cardinal" aria-label="スティック" role="group">
-  <span id="up" class="arrow">▲</span><span id="down" class="arrow">▼</span><span id="left" class="arrow">◀</span><span id="right" class="arrow">▶</span><span id="knob" class="knob"></span>
- </div>
- <div id="actions" class="actions"><button class="action" data-button="B" type="button">B</button><button class="action" data-button="A" type="button">A</button></div>
-</div>
-<div class="common"><button class="action" data-button="SELECT" type="button">SELECT</button><button class="action" data-button="START" type="button">START</button></div>
-</main>
-<script>
-"use strict";
-const el = id => document.getElementById(id);
-const stick = el("stick"), knob = el("knob"), panel = el("actions");
-const held = new Map();
-let socket, revision = null, mode = "cardinal", pid = null, pointer = null;
-let direction = null, vector = [0,0], lastAnalog = 0, freshAnalog = false;
-function send(payload) {
-  if (socket && socket.readyState === WebSocket.OPEN) {
-    if (revision !== null) payload.revision = revision;
-    socket.send(JSON.stringify(payload));
-  }
-}
-function btn(button, action) { send({cmd:"btn", button, action}); }
-function axes() { send({cmd:"axis",x:vector[0],y:vector[1]}); lastAnalog = performance.now(); freshAnalog = false; }
-function update(p) {
-  if (mode === "analog") {
-    vector = p ? p.map(n => Math.round(n*1000)/1000) : [0,0];
-    freshAnalog = !!(vector[0] || vector[1]);
-    if (!freshAnalog || performance.now()-lastAnalog >= 25) axes();
-    return;
-  }
-  let d = null;
-  if (p) {
-    const [x,y] = p;
-    if (mode === "horizontal" || Math.abs(x) >= Math.abs(y)) d = x > 0 ? "right" : "left";
-    else d = y > 0 ? "down" : "up";
-  }
-  if (direction !== d) {
-    if (direction) btn(direction,"up");
-    direction = d;
-    if (d) btn(d,"down");
-  }
-}
-function handlePointer(e) {
-  const rect = stick.getBoundingClientRect();
-  let x = (e.clientX-rect.left-rect.width/2)/(rect.width*.31);
-  let y = mode==="horizontal" ? 0 : (e.clientY-rect.top-rect.height/2)/(rect.height*.31);
-  const magnitude = Math.hypot(x,y), limit = Math.max(1,magnitude);
-  x /= limit; y /= limit;
-  knob.style.transform = "translate("+x*rect.width*.28+"px,"+y*rect.height*.28+"px)";
-  update(magnitude >= .22 ? [x,y] : null);
-}
-function releaseStick() {
-  pointer = null;
-  knob.style.transform = "";
-  update(null);
-}
-function releaseAll() {
-  releaseStick();
-  for (const [button, state] of held) {
-    btn(button,"up");
-    state.element.classList.remove("held");
-  }
-  held.clear();
-  if (revision !== null) send({cmd:"neutral"});
-}
-function renderLayout(newMode, actions) {
-  mode = newMode;
-  stick.dataset.mode = mode;
-  panel.replaceChildren(...actions.slice().reverse().map(id=>{
-    const element = document.createElement("button");
-    element.type = "button"; element.className = "action";
-    element.dataset.button = id; element.textContent = id;
-    wireButton(element); return element;
-  }));
-  panel.hidden = !actions.length;
-}
-function showConnection(s) { el("status").textContent = s; }
-stick.addEventListener("pointerdown", e => {
-  if (pointer !== null || e.button !== 0) return;
-  pointer = e.pointerId;
-  stick.setPointerCapture(pointer);
-  handlePointer(e);
-});
-stick.addEventListener("pointermove", e => { if(e.pointerId === pointer) handlePointer(e); });
-for (const event of ["pointerup","pointercancel","lostpointercapture"]) {
-  stick.addEventListener(event,e=>{ if(e.pointerId === pointer) releaseStick(); });
-}
-function wireButton(element) {
-  const button = element.dataset.button;
-  function down(id) {
-    if (held.has(button)) return;
-    held.set(button,{id, element}); element.classList.add("held"); btn(button,"down");
-  }
-  function up(id) {
-    if (held.get(button)?.id !== id) return;
-    held.delete(button); element.classList.remove("held"); btn(button,"up");
-  }
-  element.addEventListener("pointerdown",e=>{
-    if(e.button !== 0) return;
-    element.setPointerCapture(e.pointerId); down(e.pointerId);
-  });
-  for(const event of ["pointerup","pointercancel","lostpointercapture"])
-    element.addEventListener(event,e=>up(e.pointerId));
-  element.addEventListener("click",e=>{if(e.detail===0 && !held.has(button)){down("key"); up("key");}});
-}
-document.querySelectorAll(".common [data-button]").forEach(wireButton);
-renderLayout("cardinal",["A","B"]);
-window.addEventListener("blur",releaseAll);
-window.addEventListener("pagehide",releaseAll);
-document.addEventListener("visibilitychange",()=>{if (document.hidden) releaseAll();});
-setInterval(()=>{
-  if (mode==="analog" && (freshAnalog || vector[0] || vector[1])) axes();
-  if (direction) btn(direction,"down");
-  for (const b of held.keys()) btn(b,"down");
-},50);
-el("connection").addEventListener("submit",e=>{
-  e.preventDefault();
-  let url;
-  try {
-    url = new URL(el("address").value);
-    if (!["ws:","wss:"].includes(url.protocol) || url.username || url.password || url.hash) throw Error();
-  } catch {showConnection("接続先を確認");return;}
-  releaseAll();
-  if(socket) socket.close();
-  revision=null; pid=null; renderLayout("cardinal",["A","B"]);
-  showConnection("接続中");
-  let current;
-  try {current = new WebSocket(url);} catch {showConnection("接続先を確認");return;}
-  socket=current;
-  current.addEventListener("open",()=>{
-    if(socket!==current)return;
-    showConnection("接続済み");
-    send({cmd:"pad_hello",version:1});
-  });
-  current.addEventListener("message", e=>{
-    if(socket!==current)return;
-    let msg;
-    try {msg=JSON.parse(e.data);} catch {return;}
-    if(msg?.type==="init" && Number.isInteger(msg.pid)){pid=msg.pid;showConnection("P"+(pid+1));return;}
-    if(msg?.type!=="pad_layout" || msg.version!==1 || !Number.isSafeInteger(msg.revision) ||
-       (revision!==null && msg.revision<=revision) ||
-       !["cardinal","horizontal","analog"].includes(msg.stick) || !Array.isArray(msg.buttons))return;
-    releaseAll();
-    revision=msg.revision;
-    renderLayout(msg.stick,[...new Set(msg.buttons.filter(b => typeof b==="string" && /^[A-Z][A-Z0-9_]{0,9}$/.test(b) && b!=="START" && b!=="SELECT"))].slice(0,8));
-    showConnection((pid===null?"接続済み":"P"+(pid+1))+" · "+{analog:"360°",horizontal:"左右",cardinal:"上下左右"}[mode]);
-  });
-  current.addEventListener("close",()=>{if(socket===current){releaseAll();revision=null;showConnection("未接続");}});
-  current.addEventListener("error",()=>{if(socket===current)showConnection("接続できません");});
-});
-</script></body></html>
+<body class="bg-grid p-2 sm:p-4">
+
+    <!-- Top Bar -->
+    <header class="w-full bg-slate-900/80 backdrop-blur-md rounded-2xl p-2 sm:p-3 border border-slate-800 flex flex-wrap items-center justify-between gap-2 z-30 shadow-lg">
+        <div class="flex items-center gap-2">
+            <span id="led" class="w-3.5 h-3.5 rounded-full led-indicator led-disconnected inline-block transition-all"></span>
+            <span id="status-text" class="text-xs sm:text-sm font-semibold tracking-wide text-slate-300">未接続</span>
+        </div>
+
+        <div id="player-badge" class="px-3 py-1 rounded-full border border-slate-700 bg-slate-950 text-xs sm:text-sm font-bold tracking-wider text-slate-400 flex items-center gap-1.5 transition-all">
+            <i class="fa-solid fa-gamepad text-slate-500"></i>
+            <span id="player-name">STANDBY</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 ml-auto">
+            <button id="toggle-audio-btn" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-300 text-xs flex items-center justify-center transition cursor-pointer" title="サウンド切替">
+                <i class="fa-solid fa-volume-high" id="audio-icon"></i>
+            </button>
+            <button id="fullscreen-btn" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-300 text-xs flex items-center justify-center transition cursor-pointer" title="全画面表示">
+                <i class="fa-solid fa-expand" id="fullscreen-icon"></i>
+            </button>
+            <button id="toggle-settings-btn" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-300 text-xs flex items-center gap-1 transition cursor-pointer">
+                <i class="fa-solid fa-gear"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Settings Drawer -->
+    <div id="settings-panel" class="hidden w-full bg-slate-900/95 backdrop-blur-md border border-slate-700/60 rounded-xl p-3 my-2 z-30 transition-all shadow-2xl">
+        <div class="flex flex-col sm:flex-row items-center gap-2">
+            <label class="text-xs font-medium text-slate-400 whitespace-nowrap">サーバーURL:</label>
+            <input type="text" id="server-url-input" value="ws://192.168.0.3:8765" 
+                   class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-500 font-mono">
+            <div class="flex gap-2 w-full sm:w-auto">
+                <button id="connect-btn" type="button" class="flex-1 sm:flex-none px-4 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs rounded-lg transition shadow-md active:scale-95 whitespace-nowrap cursor-pointer">
+                    接続 / 再接続
+                </button>
+                <button id="toggle-log-btn" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg transition cursor-pointer">
+                    ログ
+                </button>
+            </div>
+        </div>
+        <div id="log-container" class="hidden mt-2 p-2 bg-black/80 rounded-lg border border-slate-800 h-20 overflow-y-auto text-[10px] font-mono text-emerald-400">
+            <div>[System] Web Controller PWA Initialized.</div>
+        </div>
+    </div>
+
+    <!-- Main Controller Layout -->
+    <main id="pad-play" class="flex-1 w-full flex flex-col md:flex-row items-center justify-between p-2 sm:p-6 gap-4 relative z-10 my-auto">
+        <!-- Joystick -->
+        <div class="relative flex items-center justify-center my-auto">
+            <div id="joystick-container" class="joystick-base relative w-48 h-48 sm:w-60 sm:h-60 rounded-full flex items-center justify-center touch-none">
+                <i id="arrow-up" class="fa-solid fa-caret-up dir-arrow absolute top-3 text-2xl pointer-events-none"></i>
+                <i id="arrow-down" class="fa-solid fa-caret-down dir-arrow absolute bottom-3 text-2xl pointer-events-none"></i>
+                <i id="arrow-left" class="fa-solid fa-caret-left dir-arrow absolute left-3 text-2xl pointer-events-none"></i>
+                <i id="arrow-right" class="fa-solid fa-caret-right dir-arrow absolute right-3 text-2xl pointer-events-none"></i>
+
+                <div class="w-16 h-16 rounded-full border border-slate-700/50 pointer-events-none absolute"></div>
+
+                <div id="joystick-knob" class="joystick-knob absolute w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center cursor-pointer pointer-events-none transform translate-x-0 translate-y-0">
+                    <div class="w-8 h-8 rounded-full border border-sky-200/40 bg-sky-400/20"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Controls (SELECT / START) -->
+        <div class="flex items-center justify-center gap-3 my-auto z-20">
+            <!-- SELECT Button -->
+            <button data-button="SELECT" type="button"
+                    class="action-btn-center px-4 py-2 sm:px-5 sm:py-2.5 rounded-full flex flex-col items-center justify-center text-slate-200 transition cursor-pointer select-none">
+                <span class="text-xs sm:text-sm font-bold tracking-wider">SELECT</span>
+            </button>
+
+            <!-- START Button -->
+            <button data-button="START" type="button"
+                    class="action-btn-center px-4 py-2 sm:px-5 sm:py-2.5 rounded-full flex flex-col items-center justify-center text-slate-200 transition cursor-pointer select-none">
+                <span class="text-xs sm:text-sm font-bold tracking-wider">START</span>
+            </button>
+        </div>
+
+        <!-- Action Buttons -->
+        <div id="pad-actions" class="relative w-48 h-48 sm:w-60 sm:h-60 flex items-center justify-center my-auto">
+            <div class="absolute inset-0 rounded-full border border-slate-800/80 bg-slate-950/40 pointer-events-none shadow-inner"></div>
+
+            <div class="pad-action-content relative w-full h-full">
+                <button data-button="B" type="button"
+                        class="action-btn-b absolute left-2 bottom-4 sm:left-4 sm:bottom-8 w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center text-white font-black text-2xl tracking-wider select-none cursor-pointer">
+                    <span>B</span>
+                    <span class="text-[9px] font-normal tracking-tight text-blue-200 opacity-80 uppercase">SUB</span>
+                </button>
+
+                <button data-button="A" type="button"
+                        class="action-btn-a absolute right-2 top-4 sm:right-4 sm:top-8 w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center text-white font-black text-2xl tracking-wider select-none cursor-pointer">
+                    <span>A</span>
+                    <span class="text-[9px] font-normal tracking-tight text-red-200 opacity-80 uppercase">ACTION</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <footer class="w-full text-center py-1 text-[10px] text-slate-600 font-mono tracking-wider z-10">
+        PWA MODE &bull; CONTINUOUS INPUT LOOP ENABLED
+    </footer>
+
+    <script>
+        const CONFIG = {
+            defaultUrl: "ws://192.168.0.3:8765",
+            reconnectInterval: 3000,
+            vibrateDuration: 15,
+            joystickSendIntervalMs: 50,
+            deadzonePx: 18
+        };
+
+        let ws = null;
+        let reconnectTimer = null;
+        let isAudioEnabled = true;
+
+        let joystickTouchId = null;
+        let joystickCenter = { x: 0, y: 0 };
+        let currentJoystickDir = null;
+        let joystickSendLoopTimer = null;
+        let mode = "cardinal", revision = null, axis = [0,0], axisSentAt = 0, repeatActions = null;
+
+        const PLAYER_CONFIGS = {
+            0: { name: "P1 (赤)", class: "player-theme-p1" },
+            1: { name: "P2 (青)", class: "player-theme-p2" },
+            2: { name: "P3 (黄)", class: "player-theme-p3" },
+            3: { name: "P4 (緑)", class: "player-theme-p4" }
+        };
+
+        const ledEl = document.getElementById("led");
+        const statusTextEl = document.getElementById("status-text");
+        const playerNameEl = document.getElementById("player-name");
+        const playerBadgeEl = document.getElementById("player-badge");
+        const serverUrlInput = document.getElementById("server-url-input");
+        const connectBtn = document.getElementById("connect-btn");
+        const settingsPanel = document.getElementById("settings-panel");
+        const toggleSettingsBtn = document.getElementById("toggle-settings-btn");
+        const toggleLogBtn = document.getElementById("toggle-log-btn");
+        const logContainer = document.getElementById("log-container");
+        const toggleAudioBtn = document.getElementById("toggle-audio-btn");
+        const audioIcon = document.getElementById("audio-icon");
+        const fullscreenBtn = document.getElementById("fullscreen-btn");
+        const fullscreenIcon = document.getElementById("fullscreen-icon");
+
+        const joystickContainer = document.getElementById("joystick-container");
+        const joystickKnob = document.getElementById("joystick-knob");
+        const arrows = {
+            up: document.getElementById("arrow-up"),
+            down: document.getElementById("arrow-down"),
+            left: document.getElementById("arrow-left"),
+            right: document.getElementById("arrow-right")
+        };
+
+        let audioCtx = null;
+        function initAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playBeep(freq = 440, type = 'sine') {
+            if (!isAudioEnabled) return;
+            try {
+                initAudioContext();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.06);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.06);
+            } catch (err) {}
+        }
+
+        function log(msg, isError = false) {
+            const time = new Date().toLocaleTimeString();
+            const div = document.createElement("div");
+            if (isError) div.className = "text-red-400";
+            div.textContent = `[${time}] ${msg}`;
+            logContainer.appendChild(div);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        function setConnectionStatus(state) {
+            ledEl.className = "w-3.5 h-3.5 rounded-full led-indicator transition-all ";
+            if (state === 'connected') {
+                ledEl.classList.add("led-connected");
+                statusTextEl.textContent = "接続完了";
+                statusTextEl.className = "text-xs sm:text-sm font-semibold text-emerald-400";
+            } else if (state === 'connecting') {
+                ledEl.classList.add("led-connecting");
+                statusTextEl.textContent = "接続中...";
+                statusTextEl.className = "text-xs sm:text-sm font-semibold text-amber-400";
+            } else {
+                ledEl.classList.add("led-disconnected");
+                statusTextEl.textContent = "未接続";
+                statusTextEl.className = "text-xs sm:text-sm font-semibold text-red-400";
+            }
+        }
+
+        function updatePlayerUI(pid) {
+            const player = PLAYER_CONFIGS[pid] || { name: `P${pid + 1}`, class: "player-theme-p1" };
+            playerNameEl.textContent = player.name;
+            Object.values(PLAYER_CONFIGS).forEach(p => playerBadgeEl.classList.remove(p.class));
+            playerBadgeEl.classList.add(player.class);
+            log(`プレイヤー割り当て完了: ${player.name}`);
+        }
+
+        function connectWebSocket() {
+            const url = serverUrlInput.value.trim() || CONFIG.defaultUrl;
+            releaseAll();
+            revision = null;
+            layout("cardinal", ["A","B"]);
+            
+            if (ws) {
+                ws.onopen = ws.onclose = ws.onerror = ws.onmessage = null;
+                ws.close();
+            }
+
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+
+            setConnectionStatus('connecting');
+            log(`接続開始: ${url}`);
+
+            try {
+                ws = new WebSocket(url);
+
+                ws.onopen = () => {
+                    setConnectionStatus('connected');
+                    log("WebSocket サーバーに接続しました");
+                    send({cmd:"pad_hello",version:1});
+                };
+
+                ws.onmessage = (event) => {
+                    log(`受信: ${event.data}`);
+                    try {
+                        const data = JSON.parse(event.data);
+                        if (data.type === "init" && typeof data.pid === "number") {
+                            updatePlayerUI(data.pid);
+                        } else if (data?.type === "pad_layout") {
+                            if (data.version === 1 && Number.isSafeInteger(data.revision) &&
+                                (revision === null || data.revision > revision) &&
+                                ["cardinal","horizontal","analog"].includes(data.stick) && Array.isArray(data.buttons)) {
+                                releaseAll();
+                                revision = data.revision;
+                                layout(data.stick,[...new Set(data.buttons.filter(v=>typeof v==="string" &&
+                                    /^[A-Z][A-Z0-9_]{0,9}$/.test(v) && !["START","SELECT"].includes(v)))].slice(0,8));
+                            }
+                        }
+                    } catch (e) {
+                        log(`JSON解析エラー: ${e.message}`, true);
+                    }
+                };
+
+                ws.onerror = () => {
+                    log("WebSocket エラーが発生しました", true);
+                };
+
+                ws.onclose = () => {
+                    releaseAll();
+                    revision = null;
+                    layout("cardinal", ["A","B"]);
+                    setConnectionStatus('disconnected');
+                    log(`切断されました。${CONFIG.reconnectInterval / 1000}秒後に自動再接続を試みます...`);
+                    reconnectTimer = setTimeout(connectWebSocket, CONFIG.reconnectInterval);
+                };
+
+            } catch (err) {
+                setConnectionStatus('disconnected');
+                log(`接続失敗: ${err.message}`, true);
+            }
+        }
+
+        function send(data) {
+            if (revision !== null) data.revision = revision;
+            if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
+        }
+        function sendButtonCommand(button, action) {
+            const data = {cmd:"btn",button};
+            if (action) data.action = action;
+            send(data);
+        }
+        function sendAxis() {
+            send({cmd:"axis",x:axis[0],y:axis[1]});
+            axisSentAt=performance.now();
+        }
+        function startJoystickSendLoop() {
+            if (joystickSendLoopTimer) return;
+            joystickSendLoopTimer = setInterval(() => {
+                if (mode === "analog") sendAxis();
+                else if (currentJoystickDir) sendButtonCommand(currentJoystickDir);
+            }, CONFIG.joystickSendIntervalMs);
+        }
+        function layout(newMode, buttons) {
+            mode = newMode;
+            joystickContainer.dataset.padMode = mode;
+            const bank = document.getElementById("pad-actions");
+            const content = bank.querySelector(".pad-action-content");
+            content.querySelectorAll(".pad-extra").forEach(e=>e.remove());
+            for (const id of ["A","B"]) content.querySelector('[data-button="'+id+'"]').hidden=!buttons.includes(id);
+            const extra=buttons.filter(b=>b!=="A"&&b!=="B");
+            bank.hidden=!buttons.length;
+            bank.dataset.extra=String(!!extra.length);
+            for(const id of extra){
+                const e=document.createElement("button");
+                e.type="button";e.className="action-btn-center pad-extra rounded-lg text-white font-bold";
+                e.dataset.button=id;e.textContent=id;content.append(e);
+            }
+        }
+
+        function stopJoystickSendLoop() {
+            if (joystickSendLoopTimer) {
+                clearInterval(joystickSendLoopTimer);
+                joystickSendLoopTimer = null;
+            }
+        }
+
+        function updateJoystickArrowUI(dir) {
+            Object.keys(arrows).forEach(key => {
+                if (key === dir) {
+                    arrows[key].classList.add("active");
+                } else {
+                    arrows[key].classList.remove("active");
+                }
+            });
+        }
+
+        function handleJoystickTouch(touch) {
+            const dx = touch.clientX - joystickCenter.x;
+            const dy = mode === "horizontal" ? 0 : touch.clientY - joystickCenter.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            const baseRadius = joystickContainer.clientWidth / 2;
+            const knobRadius = joystickKnob.clientWidth / 2;
+            const maxRadius = Math.max(1, baseRadius - knobRadius + 8);
+
+            let knobX = dx;
+            let knobY = dy;
+
+            if (distance > maxRadius) {
+                const angle = Math.atan2(dy, dx);
+                knobX = Math.cos(angle) * maxRadius;
+                knobY = Math.sin(angle) * maxRadius;
+            }
+
+            joystickKnob.style.transform = `translate3d(${knobX}px, ${knobY}px, 0)`;
+            joystickKnob.classList.add("active");
+
+            if (mode === "analog") {
+                const d = Math.max(maxRadius,distance), wasActive = axis.some(Boolean);
+                if (distance >= CONFIG.deadzonePx) {
+                    axis=[Math.round(dx/d*1000)/1000,Math.round(dy/d*1000)/1000];
+                    if (!wasActive || performance.now()-axisSentAt>=25) sendAxis();
+                    startJoystickSendLoop();
+                } else {
+                    axis=[0,0];
+                    if (wasActive) sendAxis();
+                    stopJoystickSendLoop();
+                }
+                return;
+            }
+            let newDir = null;
+            if (distance >= CONFIG.deadzonePx) {
+                const angleDeg = Math.atan2(dy, dx) * (180 / Math.PI);
+                
+                if (angleDeg >= -135 && angleDeg < -45) {
+                    newDir = "up";
+                } else if (angleDeg >= -45 && angleDeg < 45) {
+                    newDir = "right";
+                } else if (angleDeg >= 45 && angleDeg < 135) {
+                    newDir = "down";
+                } else {
+                    newDir = "left";
+                }
+            }
+
+            if (newDir !== currentJoystickDir) {
+                if (currentJoystickDir) sendButtonCommand(currentJoystickDir,"up");
+                currentJoystickDir = newDir;
+                updateJoystickArrowUI(newDir);
+
+                if (newDir) {
+                    sendButtonCommand(newDir);
+                    startJoystickSendLoop();
+                    if (navigator.vibrate) navigator.vibrate(CONFIG.vibrateDuration);
+                    playBeep(350, 'sine');
+                } else {
+                    stopJoystickSendLoop();
+                }
+            }
+        }
+
+        function resetJoystick() {
+            joystickTouchId = null;
+            if (currentJoystickDir) sendButtonCommand(currentJoystickDir,"up");
+            currentJoystickDir = null;
+            if (axis.some(Boolean)) {axis=[0,0];sendAxis();}
+            stopJoystickSendLoop();
+
+            joystickKnob.style.transform = `translate3d(0px, 0px, 0)`;
+            joystickKnob.classList.remove("active");
+            updateJoystickArrowUI(null);
+        }
+
+        joystickContainer.addEventListener("touchstart", (e) => {
+            e.preventDefault();
+            initAudioContext();
+            if (joystickTouchId !== null) return;
+
+            const touch = e.changedTouches[0];
+            joystickTouchId = touch.identifier;
+
+            const rect = joystickContainer.getBoundingClientRect();
+            joystickCenter = {
+                x: rect.left + rect.width / 2,
+                y: rect.top + rect.height / 2
+            };
+
+            handleJoystickTouch(touch);
+        }, { passive: false });
+
+        window.addEventListener("touchmove", (e) => {
+            if (joystickTouchId === null) return;
+
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === joystickTouchId) {
+                    handleJoystickTouch(e.changedTouches[i]);
+                    break;
+                }
+            }
+        }, { passive: false });
+
+        window.addEventListener("touchend", (e) => {
+            if (joystickTouchId === null) return;
+
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === joystickTouchId) {
+                    resetJoystick();
+                    break;
+                }
+            }
+        });
+
+        window.addEventListener("touchcancel", (e) => {
+            if (joystickTouchId === null) return;
+
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === joystickTouchId) {
+                    resetJoystick();
+                    break;
+                }
+            }
+        });
+
+        const activeActionButtons = new Set();
+        function releaseAll() {
+            resetJoystick();
+            for (const b of activeActionButtons){sendButtonCommand(b,"up");setActionButtonUI(b,false);}
+            activeActionButtons.clear();
+            clearInterval(repeatActions);repeatActions=null;
+            if (revision !== null) send({cmd:"neutral"});
+        }
+
+        function handleActionTouchState(e) {
+            const target = e.target;
+            if (target && target.closest('header, #settings-panel, input, button:not([data-button])')) {
+                return;
+            }
+
+            if (e.type === 'touchstart' || e.type === 'touchmove') {
+                e.preventDefault();
+            }
+
+            initAudioContext();
+            const currentTouches = new Set();
+
+            for (let i = 0; i < e.touches.length; i++) {
+                const touch = e.touches[i];
+                if (touch.identifier === joystickTouchId) continue;
+
+                const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
+                if (targetEl) {
+                    const btn = targetEl.closest('[data-button]');
+                    if (btn) {
+                        const btnName = btn.getAttribute('data-button');
+                        currentTouches.add(btnName);
+                    }
+                }
+            }
+
+            for (const btnName of currentTouches) {
+                if (!activeActionButtons.has(btnName)) {
+                    activeActionButtons.add(btnName);
+                    sendButtonCommand(btnName);
+                    setActionButtonUI(btnName, true);
+
+                    if (navigator.vibrate) navigator.vibrate(CONFIG.vibrateDuration);
+                    
+                    let soundFreq = 480;
+                    if (btnName === 'A') soundFreq = 620;
+                    else if (btnName === 'START') soundFreq = 550;
+                    else if (btnName === 'SELECT') soundFreq = 420;
+                    
+                    playBeep(soundFreq, btnName === 'START' || btnName === 'SELECT' ? 'sine' : 'square');
+                }
+            }
+
+            for (const btnName of activeActionButtons) {
+                if (!currentTouches.has(btnName)) {
+                    activeActionButtons.delete(btnName);
+                    sendButtonCommand(btnName,"up");
+                    setActionButtonUI(btnName, false);
+                }
+            }
+            if (revision !== null && activeActionButtons.size && !repeatActions)
+                repeatActions=setInterval(()=>{for(const b of activeActionButtons)sendButtonCommand(b);},CONFIG.joystickSendIntervalMs);
+            if (!activeActionButtons.size){clearInterval(repeatActions);repeatActions=null;}
+        }
+
+        function setActionButtonUI(buttonName, isActive) {
+            const btnEl = document.querySelector(`[data-button="${buttonName}"]`);
+            if (btnEl) {
+                if (isActive) btnEl.classList.add("active");
+                else btnEl.classList.remove("active");
+            }
+        }
+
+        window.addEventListener("touchstart", handleActionTouchState, { passive: false });
+        window.addEventListener("touchmove", handleActionTouchState, { passive: false });
+        window.addEventListener("touchend", handleActionTouchState, { passive: false });
+        window.addEventListener("touchcancel", releaseAll);
+        window.addEventListener("blur", releaseAll);
+        window.addEventListener("pagehide", releaseAll);
+        document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseAll();});
+
+        toggleSettingsBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            settingsPanel.classList.toggle("hidden");
+        });
+
+        toggleLogBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            logContainer.classList.toggle("hidden");
+        });
+
+        connectBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            connectWebSocket();
+        });
+
+        toggleAudioBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            isAudioEnabled = !isAudioEnabled;
+            if (isAudioEnabled) {
+                audioIcon.className = "fa-solid fa-volume-high";
+                toggleAudioBtn.classList.remove("text-red-400");
+                playBeep(520, 'sine');
+            } else {
+                audioIcon.className = "fa-solid fa-volume-xmark";
+                toggleAudioBtn.classList.add("text-red-400");
+            }
+        });
+
+        // モバイル（iOS Safari含む）全画面切り替え処理
+        fullscreenBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            initAudioContext();
+            
+            const docEl = document.documentElement;
+            const isFullScreen = document.fullscreenElement || 
+                                 document.webkitFullscreenElement || 
+                                 document.mozFullScreenElement ||
+                                 document.msFullscreenElement ||
+                                 docEl.classList.contains("pseudo-fullscreen");
+
+            if (!isFullScreen) {
+                // 標準 API
+                if (docEl.requestFullscreen) {
+                    docEl.requestFullscreen().catch(() => enablePseudoFullscreen());
+                } else if (docEl.webkitRequestFullscreen) { // iOS / Safari
+                    docEl.webkitRequestFullscreen();
+                } else if (docEl.msRequestFullscreen) {
+                    docEl.msRequestFullscreen();
+                } else {
+                    enablePseudoFullscreen();
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                } else if (document.msExitFullscreen) {
+                    document.msExitFullscreen();
+                }
+                disablePseudoFullscreen();
+            }
+        });
+
+        function enablePseudoFullscreen() {
+            document.documentElement.classList.add("pseudo-fullscreen");
+            fullscreenIcon.className = "fa-solid fa-compress";
+            log("疑似フルスクリーン有効化");
+        }
+
+        function disablePseudoFullscreen() {
+            document.documentElement.classList.remove("pseudo-fullscreen");
+            fullscreenIcon.className = "fa-solid fa-expand";
+            log("フルスクリーン解除");
+        }
+
+        document.addEventListener("fullscreenchange", updateFullscreenIcon);
+        document.addEventListener("webkitfullscreenchange", updateFullscreenIcon);
+
+        function updateFullscreenIcon() {
+            const isFS = document.fullscreenElement || document.webkitFullscreenElement;
+            if (isFS) {
+                fullscreenIcon.className = "fa-solid fa-compress";
+            } else {
+                fullscreenIcon.className = "fa-solid fa-expand";
+            }
+        }
+
+        // Service Worker Registration for PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').then(reg => {
+                    log("Service Worker 登録成功");
+                }).catch(err => {
+                    log(`Service Worker 登録失敗: ${err}`, true);
+                });
+            });
+        }
+
+        window.onload = () => {
+            log("ジョイスティックWebコントローラー(PWA)起動");
+            connectWebSocket();
+        };
+    </script>
+</body>
+</html>

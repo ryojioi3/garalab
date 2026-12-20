@@ -11,7 +11,12 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "garage.png",
+      "src": "garage-icon-b-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "garage-icon-b-512.png",
       "type": "image/png",
       "sizes": "512x512"
     }

@@ -1,0 +1,23 @@
+{
+  "id": "/garalab/pwa-check/",
+  "start_url": "/garalab/pwa-check/",
+  "scope": "/garalab/pwa-check/",
+  "name": "GARALAB インストール確認",
+  "short_name": "GARALAB 確認",
+  "display": "standalone",
+  "theme_color": "#121314",
+  "background_color": "#121314",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "../garage-icon-b-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../garage-icon-b-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
